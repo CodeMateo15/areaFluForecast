@@ -4,8 +4,11 @@
 departments.**
 
 You supply weekly flu rates for your areas (neighborhoods, ZIP-code groups,
-districts) and a map of which areas border which. The package does three
-things:
+districts) and a map of which areas border which. The package was built and
+validated on **emergency-department visits for influenza-like illness (ED ILI)
+per 100,000 residents**. Lab-confirmed rates and other measures work too; say
+which you have ([what your numbers measure](your-data.md#what-your-numbers-measure)).
+The package does three things:
 
 1. **Trains three models** on your data:
     - **`gnn_st`**, a graph neural network that uses the map and which areas'
@@ -22,7 +25,8 @@ things:
 ```python
 import areafluforecast as af
 
-city = af.City.from_files("rates.csv", areas="areas.geojson", id_col="NAME")
+city = af.City.from_files("rates.csv", areas="areas.geojson", id_col="NAME",
+                          measure="ed_ili_rate")
 city.fetch_weather()            # optional, free, no API key
 bt = af.backtest(city)          # would it have worked here?
 fc = af.forecast(city)          # the next 1-4 weeks, with a trust check
@@ -63,3 +67,9 @@ fc.to_csv("forecast.csv")
 
 The package never uploads your data. Its only network call is the optional
 weather download, which sends area centre points to Open-Meteo.
+
+!!! note "A public constitution"
+    The project follows a [constitution](constitution.md): weekly aggregates only,
+    no forecast without its track record, honest labels for what the numbers
+    measure, not for decisions about individual people, and no telemetry or
+    uploads. The code enforces what it can.

@@ -7,6 +7,43 @@ All notable changes to areaFluForecast are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-21
+
+### Added
+- `areaflu dashboard` and `areafluforecast.dashboard.dashboard()` write a city's
+  backtest and forecast as one offline HTML file in the layout of Boston Flu
+  Outlook: a map you can step forward week by week, each area's next weeks with
+  their ranges, the track record against persistence, severity lines from the
+  city's own past seasons, and what drove the graph model's forecast. Cities name
+  their areas, unit and data source with `CityInfo`. Without a boundary file the
+  maps draw one dot per area. Needs the new `dashboard` extra (Shiny's HTML
+  helpers; no server runs).
+- **What the numbers measure.** `City(measure=...)`, `from_files(measure=)` and
+  `--measure` take `ed_ili_rate` (ED visits for influenza-like illness per
+  100,000, what the package was validated on), `confirmed_rate` (lab-confirmed
+  per 100,000) or `other` with `measure_note`. Counts (`confirmed_count`) are
+  refused until converted with `rates_from_counts`. The measure is shown in
+  `City.summary()`, saved in backtests, forecasts, model files and dashboards,
+  and used for the dashboard's unit wording. Applying models trained on one
+  measure to another warns. Without `measure=`, ED ILI is assumed with a
+  `DataWarning`; the samples state theirs. New module `areafluforecast.measures`.
+- **Context nodes.** `City(context=..., context_edges=..., context_measures=...)`,
+  `from_files(context=)` and `--context` add public weekly series from places
+  outside the city (nearby towns, county, state, other cities). The graph model
+  reads them, scaled on their own so units need not match. Bordering places link
+  to the areas they touch, others to every area, and lead-aware correlation
+  edges link a place to the areas its curve led by 0-4 weeks. They are never
+  forecast or scored. New preset `gnn_st_nocontext`; the CLI adds it to backtests
+  and dashboards when context is given. `explain()` reports their share as the
+  `context` driver. Cities without context, and their saved runs, are unchanged.
+- **Constitution.** `CONSTITUTION.md` (also in the docs) sets out what the project
+  will not do, and `AGENTS.md` tells AI coding agents to stop and ask before
+  crossing it. New checks enforce it (`areafluforecast.guards`): rate tables
+  with identifier-like columns (patient, MRN, date of birth, address, case ID,
+  ...) are refused, `rates_from_counts` warns about counts of 1-4, and a test
+  fails if any module but the weather fetch uses the network.
+- Docs: "What your numbers measure" in Preparing your data, and a new Networks page.
+
 ### Changed
 - `scripts/live_forecast.py` keeps the history frozen models were trained on.
   `train` saves the pre-season weeks as `pinned_rates.csv` beside the models.

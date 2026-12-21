@@ -23,6 +23,9 @@ from .windows import Split, Window, normalization, train_end
 # the middle of the scaled range, so an anchor is a neutral boundary node whose
 # only distinguishing property is which areas it borders.
 ANCHOR_STATIC_VALUE = 0.5
+# Context nodes carry their own lagged rates, scaled by their own training mean
+# and std (so their units need not match the city's), the same imputed flags,
+# neutral weather (z = 0) and the anchors' neutral static value.
 
 
 @dataclass(frozen=True)
@@ -54,6 +57,9 @@ class Dataset:
     weather: dict[str, np.ndarray]
     static: np.ndarray | None
     static_cols: tuple[str, ...] = ()
+    context: pd.DataFrame | None = None            # raw, on the rates' weeks
+    context_features: pd.DataFrame | None = None   # causally imputed
+    context_imputed: pd.DataFrame | None = None
 
 
 def build_dataset(city: City, features: FeatureSpec, rates: pd.DataFrame | None = None) -> Dataset:
@@ -69,9 +75,14 @@ def build_dataset(city: City, features: FeatureSpec, rates: pd.DataFrame | None 
     if features.use_static and static is None:
         raise DataError(f"{city.label} has no static characteristics; pass static= or turn "
                          "use_static off.")
+    context = context_features = context_imputed = None
+    if city.context is not None:
+        context = city.context.reindex(rates.index)
+        context_features, context_imputed = impute_causal(context)
     return Dataset(week_index=rates.index, rates=rates, flu_features=flu_features,
                    flu_imputed=flu_imputed, weather=weather, static=static,
-                   static_cols=tuple(cols))
+                   static_cols=tuple(cols), context=context,
+                   context_features=context_features, context_imputed=context_imputed)
 
 
 @dataclass
@@ -151,6 +162,18 @@ def build_samples(dataset: Dataset, split: Split, features: FeatureSpec, window:
     anchors = np.zeros((n_samples, n_neigh), dtype=np.float32)
     clim = np.zeros((n_samples, n_neigh, len(window.horizons)), dtype=np.float32)
 
+    context_rows = graph.context_slice if graph.n_context else None
+    if context_rows is not None:
+        if dataset.context is None:
+            raise ValueError("The graph has context nodes but the dataset has no context data.")
+        names = graph.node_names[context_rows]
+        c_mean, c_std = normalization(dataset.context[names], split)
+        c_mean, c_std = np.nan_to_num(c_mean), np.where(np.isfinite(c_std), c_std, 1.0)
+        context_values = (dataset.context_features[names].to_numpy(dtype=np.float32)
+                          - c_mean) / c_std
+        context_mask = dataset.context_imputed[names].to_numpy(dtype=np.float32)
+        n_weather = len(WEATHER_COLS) if features.use_weather else 0
+
     for row, t in enumerate(positions):
         if t - window.lookback + 1 < 0 or t + window.max_horizon >= n_weeks:
             raise ValueError(f"Origin {t} lacks a full lookback or target span.")
@@ -167,11 +190,20 @@ def build_samples(dataset: Dataset, split: Split, features: FeatureSpec, window:
             if use_static:
                 row_values = np.concatenate([row_values, dataset.static[node]])
             X[row, node] = row_values
-        if graph.n_anchors:
+        if graph.n_nodes > n_neigh:
             anchor_row = np.zeros(n_feat, dtype=np.float32)
             if use_static:
                 anchor_row[n_feat - dataset.static.shape[1]:] = ANCHOR_STATIC_VALUE
             X[row, n_neigh:] = anchor_row
+        if context_rows is not None:
+            for k, node in enumerate(range(context_rows.start, context_rows.stop)):
+                values = []
+                for lag in range(window.lookback):
+                    values.append(context_values[t - lag, k])
+                    if features.use_imputed_flag:
+                        values.append(context_mask[t - lag, k])
+                values.extend([0.0] * n_weather)
+                X[row, node, :len(values)] = values
         anchors[row] = flu_features[t]
         for h_idx, horizon in enumerate(window.horizons):
             level = flu_targets[t + horizon]

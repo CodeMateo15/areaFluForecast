@@ -16,5 +16,6 @@
     "S.Suburbs",
     "W.Suburbs",
     "Brookline"
-  ]
+  ],
+  "measure": "ed_ili_rate"
 }

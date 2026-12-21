@@ -9,10 +9,12 @@ it away from a typical week:
     history    the twelve weeks before those
     weather    the origin week's weather in the area
     calendar   the seasonal curve at the target week (the model's other baseline)
+    context    the recent rates of places outside the city (context nodes), when
+               the city has any, as one player
     <area>     each other area's inputs: what spills over through the graph
 
 Values are Owen values (Owen 1977): Shapley values (Shapley 1953) over the first
-five players plus one "neighbors" group, the group's share split again between
+five (six with context) players plus one "neighbors" group, the group's share split again between
 its areas. An absent input is set to its mean over the training origins within
 `SAME_TIME_WEEKS` of the same time of year, so the values add up exactly to
 (forecast - the forecast for a usual week at this time of year), and `calendar`
@@ -70,6 +72,7 @@ class _Ensemble:
     channels: int
     n_areas: int
     blend_share: float
+    context_rows: slice | None = None   # the context nodes' rows in X, if any
 
     def typical(self, row: int) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         """Mean inputs of the training origins near this origin's time of year."""
@@ -128,10 +131,12 @@ def _from_encoded(model, encoded: torch.Tensor, relations: list[tuple], anchor: 
 
 
 def _players(target: int, n_areas: int, n_nodes: int, n_feat: int, lookback: int,
-             channels: int) -> tuple[list[str], torch.Tensor, torch.Tensor, torch.Tensor]:
+             channels: int, context_rows: slice | None = None
+             ) -> tuple[list[str], torch.Tensor, torch.Tensor, torch.Tensor]:
     """Player names and which inputs each one sets: masks over X (P, N, F), the
     anchors (P, n) and the seasonal curve (P, n)."""
-    names = list(OWN) + [f"area:{j}" for j in range(n_areas) if j != target]
+    top = list(OWN) + (["context"] if context_rows is not None else [])
+    names = top + [f"area:{j}" for j in range(n_areas) if j != target]
     on_x = torch.zeros(len(names), n_nodes, n_feat, dtype=torch.bool)
     on_anchor = torch.zeros(len(names), n_areas, dtype=torch.bool)
     on_clim = torch.zeros(len(names), n_areas, dtype=torch.bool)
@@ -142,7 +147,9 @@ def _players(target: int, n_areas: int, n_nodes: int, n_feat: int, lookback: int
     on_x[2, target, TREND_LAGS * channels:span] = True
     on_x[3, target, span:] = True                  # weather (and static inputs, if any)
     on_clim[4, target] = True
-    for p, j in enumerate([j for j in range(n_areas) if j != target], start=len(OWN)):
+    if context_rows is not None:
+        on_x[len(OWN), context_rows] = True
+    for p, j in enumerate([j for j in range(n_areas) if j != target], start=len(top)):
         on_x[p, j] = True
         on_anchor[p, j] = on_clim[p, j] = True
     return names, on_x, on_anchor, on_clim
@@ -209,9 +216,11 @@ def _explain_one(ens: _Ensemble, row: int, target: int, n_perm: int,
                  rng: np.random.Generator) -> tuple[list[str], np.ndarray, np.ndarray, float, float]:
     """(player names, values, standard errors, base, output) in normalised units."""
     n_nodes, n_feat = ens.X.shape[1:]
-    names, *masks = _players(target, ens.n_areas, n_nodes, n_feat, ens.lookback, ens.channels)
+    names, *masks = _players(target, ens.n_areas, n_nodes, n_feat, ens.lookback, ens.channels,
+                             ens.context_rows)
     n_players = len(names)
-    orders = _orderings(len(OWN), n_players - len(OWN), n_perm, rng)
+    n_top = len(OWN) + (ens.context_rows is not None)
+    orders = _orderings(n_top, n_players - n_top, n_perm, rng)
     # Coalition k of ordering o holds its first k players.
     position = np.empty_like(orders)
     np.put_along_axis(position, orders, np.arange(n_players)[None, :].repeat(len(orders), 0), 1)
@@ -252,7 +261,8 @@ def _ensemble(city: City, checkpoint, config: GNNConfig, rates: pd.DataFrame, ho
         dates=rates.index[split.test], positions=list(split.test), mean=inputs.norm.flu_mean.flatten(),
         std=inputs.norm.flu_std.flatten(), lookback=samples.lookback,
         channels=samples.temporal_channels, n_areas=city.n_areas,
-        blend_share=float(members[0].blend_weights()[0]))
+        blend_share=float(members[0].blend_weights()[0]),
+        context_rows=inputs.graph.context_slice if inputs.graph.n_context else None)
 
 
 def explain(city: City, models_dir: str | Path, *, origins=None, horizons=(1, 2, 3, 4),
@@ -264,7 +274,7 @@ def explain(city: City, models_dir: str | Path, *, origins=None, horizons=(1, 2,
     `n_perm` is the number of sampled orderings, or {origin: number}; `config` the
     settings overrides the model was saved with, as forecast(configs=) takes them. Columns:
     origin_date, target_date, horizon, area, driver (level, trend, history, weather,
-    calendar, or neighbor with its area in source_area), value and se in rate units,
+    calendar, context, or neighbor with its area in source_area), value and se in rate units,
     base (the forecast for a usual week at this time of year), output (the model's forecast; base plus
     the values), blend_share (the model's weight on this week's level against the
     seasonal curve) and actual (the target week, when observed).

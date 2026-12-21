@@ -6,7 +6,10 @@
 
 **areaFluForecast** is an open-source Python package that gives public health
 departments 1–4 week influenza forecasts for their neighborhoods, ZIP codes or
-districts. You bring weekly flu rates and area boundaries. It trains three
+districts. You bring weekly flu rates and area boundaries. It was built and
+validated on emergency-department visits for influenza-like illness (ED ILI)
+per 100,000 residents; lab-confirmed rates and other measures work too, if you
+say which you have. It trains three
 models, checks each against persistence ("next week looks like this week") on
 your own past seasons, and gives forecasts with calibrated uncertainty bands
 and a trust label for each model.
@@ -33,6 +36,7 @@ Data sources and credits: [Data and credits](https://areafluforecast.readthedocs
 pip install areaFluForecast             # everything except plots
 pip install "areaFluForecast[plot]"     # + forecast plots
 pip install "areaFluForecast[geo]"      # + messy boundary files (shapely)
+pip install "areaFluForecast[dashboard]"  # + one-file HTML dashboard (shiny)
 ```
 
 Requires Python 3.10 or later. Runs on a laptop CPU; no GPU needed.
@@ -44,8 +48,9 @@ Requires Python 3.10 or later. Runs on a laptop CPU; no GPU needed.
 ```python
 import areafluforecast as af
 
-# Your data: weekly rates per area, plus a boundary file
-city = af.City.from_files("rates.csv", areas="areas.geojson", id_col="NAME")
+# Your data: weekly rates per area, plus a boundary file, and what the rates are
+city = af.City.from_files("rates.csv", areas="areas.geojson", id_col="NAME",
+                          measure="ed_ili_rate")  # or "confirmed_rate", or "other"
 city.fetch_weather()                 # optional; Open-Meteo, no API key
 print(city.summary())
 
@@ -72,6 +77,23 @@ areaflu forecast --rates rates.csv --areas areas.geojson --id-col NAME --weather
 areaflu backtest --sample boston --seasons 1 --quick      # try it on bundled data
 ```
 
+### A dashboard for your city
+
+One command turns your data into a single HTML file that opens offline in any
+browser, in the layout of
+[Boston Flu Outlook](https://codemateo15-boston-flu-outlook.share.connect.posit.cloud/):
+a map you can play forward week by week, each area's forecast with its ranges,
+the track record against persistence, severity lines from your own past seasons,
+and what drove the graph model's forecast.
+
+```bash
+areaflu dashboard --rates rates.csv --areas areas.geojson --id-col NAME --weather \
+    --measure ed_ili_rate --label Springfield --area-word district \
+    --html springfield_flu.html
+```
+
+See [A dashboard for your city](https://areafluforecast.readthedocs.io/en/latest/dashboard/).
+
 ---
 
 ## What's in it
@@ -82,6 +104,7 @@ areaflu backtest --sample boston --seasons 1 --quick      # try it on bundled da
 | `lstm` | Multivariate LSTM: every area's series, no map |
 | `colagnn` | Cola-GNN (Deng et al. 2020), reimplemented from the paper |
 | `arima` | Seasonal ARIMA per area (annual cycle as harmonic regressors), the paper's statistical baseline |
+| `gnn_st_nocontext` | The graph model without context nodes, to see what places outside the city add |
 | `persistence`, `seasonal_naive` | Baselines every model is compared with |
 | `af.pretrained("boston")` | Transferable graph models trained on Boston, one per horizon |
 
@@ -96,7 +119,8 @@ areaflu backtest --sample boston --seasons 1 --quick      # try it on bundled da
 
 ### City and data
 `City.from_files`, `City.from_frames`, `load_sample`, `load_city`, `save_city`,
-`rates_from_counts`, `read_rates_csv`
+`rates_from_counts`, `read_rates_csv`, `af.measures` (what the numbers measure),
+context nodes (`context=`)
 
 ### Backtest and forecast
 `backtest`, `BacktestResult`, `latest_backtest`, `combine`, `forecast`,
@@ -114,6 +138,10 @@ than persistence" or "not backtested". Anything short of "better" raises a
 `af.scoring` (WIS, interval score, PIT, Diebold-Mariano), `af.timing` (weeks
 behind the curve, peak offsets), `af.adjacency` (borders from GeoJSON),
 `af.weather` (Open-Meteo)
+
+### Dashboard
+`areafluforecast.dashboard`: `dashboard` (one offline HTML file per city),
+`CityInfo` (how the page names the city, its areas and its unit)
 
 ---
 
@@ -137,6 +165,35 @@ More in [Limits to know](https://areafluforecast.readthedocs.io/en/latest/limits
 Five notebooks, saved with their outputs, are in [`examples/`](https://github.com/CodeMateo15/areaFluForecast/tree/main/examples):
 a Boston quickstart, bringing your own files, a city with two years of data,
 reading the results, and a real city (Chicago) from public open data.
+
+### Places outside your city
+
+Public weekly series from nearby towns, the county, the state or other cities
+can feed the graph model as **context nodes**: read, never forecast or scored.
+The backtest compares the model with and without them, so you see whether a
+rise elsewhere helps forecast your areas.
+
+```python
+city = af.City.from_files("rates.csv", areas="areas.geojson", id_col="NAME",
+                          measure="ed_ili_rate", context="context.csv")
+bt = af.backtest(city, ["gnn_st", "gnn_st_nocontext"])
+```
+
+See [Networks](https://areafluforecast.readthedocs.io/en/latest/networks/), which
+also covers what a network of many cities, with opt-in sharing, would take.
+
+## Constitution
+
+The project follows a public [constitution](CONSTITUTION.md):
+- weekly aggregates only;
+- no forecast without its track record and uncertainty;
+- honest labels for what the numbers measure;
+- not for decisions about individual people or for targeting neighborhoods;
+- per-area accuracy reported;
+- no telemetry or uploads.
+
+The code enforces what it can, and `tests/test_constitution.py` checks it. AI
+coding agents working on the repository follow [AGENTS.md](AGENTS.md).
 
 ## Reproducing the paper
 

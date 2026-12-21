@@ -1,2 +1,4 @@
 include CITATION.cff
 recursive-include tests *.py
+include CONSTITUTION.md
+include AGENTS.md

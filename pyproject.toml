@@ -39,7 +39,9 @@ dependencies = [
 [project.optional-dependencies]
 plot = ["matplotlib>=3.7"]
 geo = ["shapely>=2.0"]
-dev = ["pytest>=7", "matplotlib>=3.7", "shapely>=2.0", "ruff>=0.6", "build>=1.0", "twine>=5"]
+dashboard = ["shiny>=1.7,<2"]
+dev = ["pytest>=7", "matplotlib>=3.7", "shapely>=2.0", "shiny>=1.7,<2", "ruff>=0.6", "build>=1.0",
+       "twine>=5"]
 docs = ["mkdocs>=1.6", "mkdocs-material>=9.5", "mkdocstrings[python]>=0.26", "mkdocs-jupyter>=0.25"]
 
 [project.scripts]
@@ -58,7 +60,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 areafluforecast = ["sample_data/*/*.csv", "sample_data/*/*.json", "sample_data/*/*.md",
-                   "pretrained/*/*.pt", "pretrained/*/*.md", "py.typed"]
+                   "pretrained/*/*.pt", "pretrained/*/*.md", "dashboard/assets/*", "py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -81,6 +83,8 @@ ignore = ["E731", "B905"]
 # Copied from the research code; kept line-for-line comparable with it.
 "src/areafluforecast/graphs.py" = ["E702"]
 "tests/test_research_parity.py" = ["E702"]
+# Ported from Boston Flu Outlook's SVG charts; kept comparable line for line.
+"src/areafluforecast/dashboard/charts.py" = ["E501", "E741", "B007", "B023"]
 # These embed notebook cells as strings.
 "scripts/build_example_notebooks.py" = ["E501"]
 "scripts/run_example_notebooks.py" = ["E501"]

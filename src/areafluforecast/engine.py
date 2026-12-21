@@ -153,7 +153,8 @@ def gnn_graph_spec(config: GNNConfig) -> GraphSpec:
         return GraphSpec(anchors=False, geo=False, corr=False, demo=False)
     return GraphSpec(anchors=config.anchors, geo=True, geo_max_hop=config.geo_max_hop,
                      corr=config.corr, corr_binary=config.corr_binary,
-                     corr_threshold=config.corr_threshold, demo=config.similarity_edges)
+                     corr_threshold=config.corr_threshold, demo=config.similarity_edges,
+                     context=config.context)
 
 
 # --- graph model ---------------------------------------------------------------
@@ -180,8 +181,10 @@ def gnn_inputs(city, config: GNNConfig, rates, window, split, device) -> GNNInpu
     if config.similarity_edges and static_for_graph is None:
         from .city import scaled_static
         static_for_graph = scaled_static(city)[0]
+    context_history = (dataset.context.loc[dataset.context.index < window.test_start]
+                       if dataset.context is not None else None)
     graph = build_graph(gnn_graph_spec(config), city=city, flu_history=history,
-                        static=static_for_graph)
+                        static=static_for_graph, context_history=context_history)
     samples, norm = build_samples(dataset, split, features, window, graph, target="blend")
     relations = graph.relation_tensors()
 

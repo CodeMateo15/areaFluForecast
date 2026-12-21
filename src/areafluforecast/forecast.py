@@ -36,6 +36,7 @@ from .engine import run_model, units
 from .errors import DataError, TrustWarning
 from .formats import check, stamp
 from .intervals import QUANTILE_COLUMNS, QUANTILE_LEVELS
+from .measures import check_init_measure
 from .progress import Progress
 from .tune import tune_config, tuning_units
 
@@ -224,6 +225,7 @@ def forecast(city: City, models: Sequence[str | ModelConfig] = DEFAULT_MODELS, *
     init = None
     if init_from is not None:
         init = load_init(init_from, horizons)
+        check_init_measure(city.measure, init.measures)
         # Labelled "pretrained", as backtest() labels it, so the trust check
         # matches this forecast to the pretrained model's own backtest verdict.
         resolved["pretrained"] = resolve(init.config, configs.get("pretrained"))
@@ -281,7 +283,9 @@ def forecast(city: City, models: Sequence[str | ModelConfig] = DEFAULT_MODELS, *
                 output.meta.update({"anchor": str(pd.Timestamp(start).date()),
                                     "data_fingerprint": data_fingerprint(city, _before(start))})
                 saved.append(str(save_checkpoint(run_path / "models" / f"{name}_h{horizon}.pt",
-                                                 output, city_name=city.name, areas=city.areas)))
+                                                 output, city_name=city.name, areas=city.areas,
+                                                 measure=city.measure,
+                                                 context=city.context_nodes)))
 
     table = pd.concat(frames, ignore_index=True).drop(columns=["actual"])
     if isinstance(backtest, str) and backtest == "latest":
@@ -304,6 +308,8 @@ def forecast(city: City, models: Sequence[str | ModelConfig] = DEFAULT_MODELS, *
               "configs": chosen, "backtest": str(backtest.path) if backtest is not None else None,
               "saved_models": saved, "created": time.strftime("%Y-%m-%dT%H:%M:%S", started),
               "seed": seed, "tuned": bool(tune),
+              "measure": city.measure, "measure_label": city.measure_label,
+              "context": {n: city.context_measure(n) for n in city.context_nodes} or None,
               "init_from": describe_init(init_from),
               "anchor": str(anchor.date()) if anchor is not None else None,
               "frozen": {f"{n}|{h}": c.digest for (n, h), c in horizons_frozen.items()} or None})

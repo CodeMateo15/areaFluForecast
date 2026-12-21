@@ -9,6 +9,40 @@ You need **two files**: weekly rates, and a map. Everything else is optional.
     map of those areas. The only cities it knows by name are the two bundled
     samples, `af.load_sample("boston")` and `af.load_sample("chicago")`.
 
+## What your numbers measure
+
+Before anything else, know what your weekly numbers are, and tell the package.
+
+| `measure=` | what it is | status |
+|---|---|---|
+| `"ed_ili_rate"` | **emergency-department visits for influenza-like illness (ED ILI) per 100,000 residents** | what the package was built and validated on (Boston), and what the bundled pretrained models learned |
+| `"confirmed_rate"` | lab-confirmed influenza cases per 100,000 residents | works; the backtest on your data is the evidence |
+| `"confirmed_count"` | lab-confirmed case counts | **refused as model input**: convert to rates first (below) |
+| `"other"` + `measure_note=` | anything else, e.g. `"percent of ED visits for ILI"` or `"ILI activity level, 1-10"` (the Chicago sample) | works; the backtest on your data is the evidence |
+
+```python
+city = af.City.from_files("rates.csv", areas="areas.geojson", id_col="NAME",
+                          measure="confirmed_rate")
+```
+
+**Why it matters.** ED ILI and lab-confirmed flu behave differently:
+- **Confirmed cases depend on testing.** More tests find more cases, so a change
+  in testing looks like a change in flu.
+- **Confirmed cases arrive later.** A test result comes after the visit, and
+  reports can be revised for weeks.
+- **Confirmed cases are smaller numbers.** In small areas that means noisier
+  curves and a real risk of identifying people (see
+  [the constitution, article 1](constitution.md#article-1-weekly-aggregates-only)).
+
+ED ILI is a syndrome, not a diagnosis: it counts visits that look like flu,
+including some that aren't.
+
+**If you don't say,** the package assumes ED ILI per 100,000, warns once, and
+records the assumption in the city's notes. Every saved run, model file and
+dashboard records the measure. A dashboard labels its numbers with it, and never
+calls confirmed cases "ED visits" or the reverse. Models trained on one measure
+warn when applied to another.
+
 ## 1. Weekly rates
 
 This is a CSV with one value per area per week, in either of two layouts.
@@ -30,8 +64,9 @@ This is a CSV with one value per area per week, in either of two layouts.
 | 2024-01-14 | 47.5 | 31.0 |
 
 **Rules:**
-- **Units.** Rates per 100,000 residents are what the pretrained models expect.
-  Any consistent unit works for models you train yourself.
+- **Units.** Rates per 100,000 residents are what the pretrained models expect
+  (and specifically ED ILI rates, above). Any consistent unit works for models
+  you train yourself; say which with `measure=`.
 - **One date per week**, all on the same weekday (for example the Sunday that
   starts the week).
 - **Missing or suppressed weeks stay blank.** Don't fill them with 0: a zero is
@@ -45,7 +80,15 @@ This is a CSV with one value per area per week, in either of two layouts.
 
 ```python
 rates = af.rates_from_counts(counts, population)   # counts: weeks x areas; population: {area: residents}
+polygons = af.adjacency.read_geojson("areas.geojson")
+city = af.City.from_frames("Springfield", rates, polygons=polygons, id_col="NAME",
+                           measure="confirmed_rate")
 ```
+
+Counts can't be used directly: 10 cases is a lot in an area of 5,000 people and
+very little in one of 80,000. `rates_from_counts` warns when it sees counts
+between 1 and 4. Apply your department's suppression rule before sharing rates
+or a dashboard made from them, and leave suppressed weeks blank.
 
 ## 2. The map
 
@@ -100,6 +143,7 @@ off-season run-up is included.
 |---|---|---|
 | **weather** | weekly temperature, humidity, rain and wind per area | `city.fetch_weather()` downloads it from Open-Meteo (free, no key, cached), or pass `weather="weather.csv"` |
 | **anchors** | neighbouring towns or water that border your areas but have no data; they tell the model where the city's edge is | `anchors=["North Township", "Lake"]`; their borders come from the boundary file or edge list |
+| **context** | public weekly series from places *outside* your city: nearby towns, the county, the state, other cities. The graph model reads their recent weeks; they are never forecast or scored | `context="context.csv"` (same layout as the rates). Borders come from the boundary file or edge list; a node with no border is a regional signal linked to every area. See [Networks](networks.md) |
 | **static characteristics** | per-area numbers such as population density | `static="areas.csv"` with an `area` column; off by default, because they didn't help in the paper |
 
 ## Checks the package runs
@@ -113,6 +157,10 @@ spelling, or list boundary nodes without data in anchors=[...].
 ```
 
 It also catches:
+- columns that look like they identify people or visits (patient, MRN, date of
+  birth, address, case ID, ...): the package takes weekly aggregates only
+  ([constitution, article 1](constitution.md#article-1-weekly-aggregates-only))
+- counts passed as rates (`measure="confirmed_count"`)
 - negative rates
 - duplicate weeks
 - dates on mixed weekdays
