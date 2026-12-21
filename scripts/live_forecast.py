@@ -28,7 +28,8 @@ Layout under --root (default live/):
     <city>/                         the data, as export_sample.py --out writes it
     runs/<city>/backtest_*          the trust-check backtest, reused until the seasons change
     runs/<city>/parts/              per-task pieces before `assemble`
-    models/<season>/<city>/         `train` output: <model>_h<h>.pt + manifest.json
+    models/<season>/<city>/         `train` output: <model>_h<h>.pt + manifest.json +
+                                    pinned_rates.csv (the pre-season weeks they learned from)
     <season>/<city>/<origin>/       one frozen folder per forecast: forecast.csv,
                                     forecast_flusight.csv, trust.md, rates_asof.csv, meta.json,
                                     runtime.csv (seconds per model and horizon),
@@ -40,6 +41,13 @@ never re-run, so the scores are a true prospective record. Persistence is foreca
 alongside the models so each week has its "same as last week" reference, and "avg"
 (the four models' quantiles averaged, areafluforecast.ensemble) is added to every
 archive and backtest the four models are all in.
+
+With --models-dir, the weeks before the season start come from the folder's
+pinned_rates.csv, not the new export: the source keeps revising old weeks (a Fenway
+week from 2025 moved 4.0 -> 2.6 in a later BPHC download), and frozen models must see the
+history they were trained on. Every week from the season start on comes from the new
+export, revisions included. Changed old weeks are listed and then ignored; a forecast only
+reads the last few weeks, so retraining for them is not worth it.
 """
 
 from __future__ import annotations
@@ -73,6 +81,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from research_bridge import maybe_quick  # noqa: E402
 
 HORIZONS = (1, 2, 3, 4)
+PINNED = "pinned_rates.csv"
 SEASON_GLOB = "[0-9][0-9][0-9][0-9]_[0-9][0-9]"
 
 
@@ -80,11 +89,41 @@ SEASON_GLOB = "[0-9][0-9][0-9][0-9]_[0-9][0-9]"
 
 def load(args) -> af.City:
     city = af.load_city(args.data or Path(args.root) / args.city, name=args.city)
+    if getattr(args, "models_dir", None):
+        city = pin_history(city, Path(args.models_dir))
     if getattr(args, "as_of", None):
         as_of = pd.Timestamp(args.as_of)
         weather = {k: v.loc[:as_of] for k, v in city.weather.items()} if city.weather else None
         city = replace(city, rates=city.rates.loc[:as_of], weather=weather)
     return city
+
+
+def pin_history(city: af.City, folder: Path) -> af.City:
+    """`city` with the weeks before `folder`'s anchor replaced by its pinned_rates.csv,
+    the rates its frozen models were trained on. Reports any old week the export changed."""
+    path, manifest = folder / PINNED, folder / "manifest.json"
+    if not path.is_file() or not manifest.is_file():
+        return city
+    anchor = pd.Timestamp(json.loads(manifest.read_text())["anchor"])
+    pinned = pd.read_csv(path, index_col=0, parse_dates=True)
+    pinned.columns = pinned.columns.astype(str)
+    if sorted(pinned.columns) != sorted(city.rates.columns):
+        raise SystemExit(f"{path} has other areas than the export; retrain with `train`.")
+    pinned = pinned.loc[pinned.index < anchor, list(city.rates.columns)]
+    fresh = city.rates.loc[city.rates.index < anchor].reindex(pinned.index)
+    a, b = pinned.round(6), fresh.round(6)
+    changed = (a != b) & ~(a.isna() & b.isna())
+    cells = [(week, area) for week, area in changed.stack().loc[lambda x: x].index]
+    if cells:
+        print(f"The export revised {len(cells)} rate(s) before {anchor.date()}; keeping the "
+              f"values the frozen models were trained on ({path}):", flush=True)
+        for week, area in cells[:20]:
+            print(f"  {week.date()} {area}: kept {a.at[week, area]}, export has "
+                  f"{b.at[week, area]}", flush=True)
+        if len(cells) > 20:
+            print(f"  ... and {len(cells) - 20} more", flush=True)
+    rates = pd.concat([pinned, city.rates.loc[city.rates.index >= anchor]])
+    return replace(city, rates=rates)
 
 
 def season_year(city: af.City, week: pd.Timestamp) -> int:
@@ -301,6 +340,12 @@ def train(args) -> None:
     season, anchor = season_of(city, origin), season_start(city)
     out = Path(args.out or Path(args.root) / "models" / season / args.city)
     horizons = (args.horizon,) if args.horizon else HORIZONS
+    manifest_path = out / "manifest.json"
+    same_season = (manifest_path.is_file() and
+                   json.loads(manifest_path.read_text()).get("anchor") == str(anchor.date()))
+    if same_season:
+        # Adding models to a folder: train them on the history the others were.
+        city = pin_history(city, out)
     print(f"Training {models} for {season}, on the weeks before {anchor.date()}", flush=True)
     with tempfile.TemporaryDirectory() as tmp:
         fc = af.forecast(city, models, horizons=horizons, configs=quick_configs(models),
@@ -308,6 +353,8 @@ def train(args) -> None:
         out.mkdir(parents=True, exist_ok=True)
         for saved in fc.meta["saved_models"]:
             shutil.copy2(saved, out / Path(saved).name)
+    if not (same_season and (out / PINNED).is_file()):
+        city.rates.loc[city.rates.index < anchor].to_csv(out / PINNED, date_format="%Y-%m-%d")
     files = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(out.glob("*.pt"))}
     # Models trained in an earlier call stay listed: train can add models to a folder.
     before = json.loads((out / "manifest.json").read_text()) if (out / "manifest.json").exists() else {}
