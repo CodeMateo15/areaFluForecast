@@ -53,6 +53,9 @@ class GNNConfig:
     corr_binary: bool = False
     corr_threshold: float = 0.85
     similarity_edges: bool = False
+    # Use the city's context nodes (places outside it with data of their own) when
+    # it has any. A city without context is unaffected.
+    context: bool = True
     two_sided_intervals: bool = False
     # After the usual fit, retrain each seed from scratch on training + validation
     # weeks for its best epoch count, so the newest held-out weeks are learned
@@ -135,6 +138,8 @@ PRESETS: dict[str, ModelConfig] = {
                                 anchors=False),
     # For cross-city transfer: the learned adjacency is sized to one city's areas.
     "gnn_st_noadapt": GNNConfig(kind="gnn_st_noadapt", adaptive=False),
+    # Same model without the context nodes, to see what they add on your data.
+    "gnn_st_nocontext": GNNConfig(kind="gnn_st_nocontext", context=False),
     "lstm": LSTMConfig(),
     "colagnn": ColaGNNConfig(),
     "persistence": BaselineConfig(kind="persistence"),
@@ -186,8 +191,16 @@ def is_freezable(config: ModelConfig) -> bool:
     return not isinstance(config, BaselineConfig)
 
 
+# Fields added after 1.3, left out of the JSON at their default so saved runs,
+# backtest verdicts and frozen models from earlier versions still match.
+LATE_DEFAULTS = {"context": True}
+
+
 def to_json(config: ModelConfig) -> dict:
     payload = asdict(config)
+    for key, default in LATE_DEFAULTS.items():
+        if key in payload and payload[key] == default:
+            del payload[key]
     for key, value in payload.items():
         if isinstance(value, tuple):
             payload[key] = list(value)
@@ -244,6 +257,7 @@ SEARCH_SPACES = {
 }
 SEARCH_SPACES["gnn_st_paper"] = _GNN_SPACE
 SEARCH_SPACES["gnn_st_noadapt"] = _GNN_SPACE
+SEARCH_SPACES["gnn_st_nocontext"] = _GNN_SPACE
 K_CONFIGS = 12
 
 

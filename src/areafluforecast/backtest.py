@@ -26,6 +26,7 @@ from .configs import BASELINES, DEFAULT_MODELS, ModelConfig, is_learned, resolve
 from .engine import run_model, units
 from .errors import DataError
 from .formats import check, stamp
+from .measures import check_init_measure
 from .progress import Progress
 from .scoring import add_cell_scores, compare_to_reference
 from .timing import describe as describe_timing
@@ -142,13 +143,21 @@ def _seasons(city: City, seasons) -> list[int]:
 
 
 def data_fingerprint(city: City, end: str | pd.Timestamp) -> str:
-    """Hash of the areas and every weekly rate up to `end`, to match a backtest to its data."""
+    """Hash of the areas and every weekly rate up to `end` (and the context series, if
+    any), to match a backtest to its data."""
     areas = sorted(city.areas)
     rates = city.rates.loc[:pd.Timestamp(end), areas]
     values = np.nan_to_num(np.round(rates.to_numpy(dtype=float), 6), nan=-1.0) + 0.0
     digest = hashlib.sha256(json.dumps(areas).encode())
     digest.update(",".join(rates.index.strftime("%Y-%m-%d")).encode())
     digest.update(np.ascontiguousarray(values).tobytes())
+    if city.context is not None:
+        # Only when there is context, so fingerprints of cities without it don't change.
+        nodes = sorted(city.context_nodes)
+        context = city.context.loc[:pd.Timestamp(end), nodes]
+        digest.update(json.dumps({"context": nodes, "edges": city.context_edges}).encode())
+        digest.update(np.ascontiguousarray(
+            np.nan_to_num(np.round(context.to_numpy(dtype=float), 6), nan=-1.0) + 0.0).tobytes())
     return digest.hexdigest()
 
 
@@ -188,6 +197,7 @@ def backtest(city: City, models: Sequence[str | ModelConfig] = DEFAULT_MODELS, *
     init = None
     if init_from is not None:
         init = load_init(init_from, horizons)
+        check_init_measure(city.measure, init.measures)
         resolved["pretrained"] = resolve(init.config, configs.get("pretrained"))
     resolved = {name: with_seed(config, seed) for name, config in resolved.items()}
 
@@ -232,6 +242,8 @@ def backtest(city: City, models: Sequence[str | ModelConfig] = DEFAULT_MODELS, *
               "fingerprint": data_fingerprint(city, data_end),
               "base_configs": {name: to_json(c) for name, c in resolved.items()},
               "zero_shot": zero_shot if init is not None else None, "seed": seed,
+              "measure": city.measure, "measure_label": city.measure_label,
+              "context": {n: city.context_measure(n) for n in city.context_nodes} or None,
               "init_from": describe_init(init_from),
               "init_digest": ({str(h): d for h, d in init.digests.items()}
                               if init is not None else None)})

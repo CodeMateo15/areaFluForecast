@@ -93,8 +93,8 @@ required code availability statement with a citable piece of software. It does
 not change the evidence: the paper still reports the frozen backtest from the
 tagged research repo, and the package is cited as software.
 
-**Decisions made:** full package, built now, in a new separate repo. Claude
-writes the code, so coding time is not the limit. What is: cluster runs
+**Decisions made:** full package, built now, in a new separate repo.
+Coding time is not the limit. What is: cluster runs
 (parity and pretrained weights take hours plus queue time), your review of the
 parity results, and the outside approvals (CPH terms, naming, publishing). So
 the phases below are ordered by **gates**, not days. A phase starts only when
@@ -178,7 +178,7 @@ data.
 
 ## Phases and gates
 
-### Phase A: build everything (Claude, one or two sessions, local)
+### Phase A: build everything (local)
 
 - Repo layout (`pyproject.toml`, src layout).
 - `City.from_files`, `adjacency_from_polygons`, weather fetch, and validation

@@ -119,12 +119,18 @@ class Checkpoint:
                 f"members={len(self.members)}{where})")
 
 
-def save_checkpoint(path: str | Path, output: FitOutput, *, city_name: str, areas: list[str]) -> Path:
+def save_checkpoint(path: str | Path, output: FitOutput, *, city_name: str, areas: list[str],
+                    measure: str | None = None, context: list[str] | None = None) -> Path:
     """Save a fitted model (an engine FitOutput)."""
+    meta = dict(output.meta)
+    if measure is not None:
+        meta["measure"] = measure
+    if context:
+        meta["context_nodes"] = list(context)
     return Checkpoint(config=output.config, members=output.members,
                       horizon=output.meta.get("horizon"), city=city_name, areas=list(areas),
                       feature_names=output.meta.get("feature_names"),
-                      meta=output.meta).save(path)
+                      meta=meta).save(path)
 
 
 def load_checkpoint(path: str | Path, *, trust_research_file: bool = False
@@ -182,6 +188,7 @@ class InitWeights:
     members: dict[int, list[dict]]
     feature_names: dict[int, list[str] | None]
     digests: dict[int, str]          # sha256 of each horizon's file, to match backtests
+    measures: dict[int, str | None] = field(default_factory=dict)  # what each was trained on
 
 
 def load_init(init_from: InitSource, horizons: Iterable[int]) -> InitWeights:
@@ -226,4 +233,14 @@ def load_init(init_from: InitSource, horizons: Iterable[int]) -> InitWeights:
         out[horizon] = checkpoint
     return InitWeights(config=config, members={h: c.members for h, c in out.items()},
                        feature_names={h: c.feature_names for h, c in out.items()},
-                       digests={h: c.digest for h, c in out.items()})
+                       digests={h: c.digest for h, c in out.items()},
+                       measures={h: trained_measure(c) for h, c in out.items()})
+
+
+def trained_measure(checkpoint: Checkpoint) -> str | None:
+    """The measure a checkpoint was trained on. Files from before 1.4 don't record it;
+    the bundled Boston models are ED ILI visits per 100,000."""
+    measure = checkpoint.meta.get("measure")
+    if measure is None and checkpoint.city == "boston":
+        return "ed_ili_rate"
+    return measure

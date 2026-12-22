@@ -19,3 +19,9 @@
 ::: areafluforecast.checkpoint.Checkpoint
 
 ::: areafluforecast.checkpoint.pretrained
+
+## Dashboard
+
+::: areafluforecast.dashboard.dashboard
+
+::: areafluforecast.dashboard.CityInfo

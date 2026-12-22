@@ -47,16 +47,28 @@ def load_city(folder: str | Path, *, name: str | None = None, weather: bool = Tr
     edges = pd.read_csv(folder / "edges.csv", dtype=str)
     cents = pd.read_csv(folder / "centroids.csv", dtype={"area": str})
     anchors = info.get("anchors", [])
-    area_edges = [(a, b) for a, b in zip(edges["a"], edges["b"])
-                  if a not in anchors and b not in anchors]
-    anchor_edges = [(a, b) if b in anchors else (b, a) for a, b in zip(edges["a"], edges["b"])
-                    if a in anchors or b in anchors]
     kwargs = {}
+    context_nodes: list[str] = []
+    if (folder / "context.csv").exists():
+        context = pd.read_csv(folder / "context.csv", parse_dates=["week"]).set_index("week")
+        context.columns = [str(c) for c in context.columns]
+        context_nodes = list(context.columns)
+        kwargs["context"] = context
+        kwargs["context_measures"] = info.get("context_measures", {})
+    outside = set(anchors) | set(context_nodes)
+    pairs = list(zip(edges["a"], edges["b"]))
+    area_edges = [(a, b) for a, b in pairs if a not in outside and b not in outside]
+    anchor_edges = [(a, b) if b in anchors else (b, a) for a, b in pairs
+                    if a in anchors or b in anchors]
+    if context_nodes:
+        kwargs["context_edges"] = [(a, b) if b in context_nodes else (b, a) for a, b in pairs
+                                   if a in context_nodes or b in context_nodes]
     if weather and (folder / "weather.csv").exists():
         kwargs["weather"] = read_weather_csv(folder / "weather.csv")
     return City(name=name or info.get("name") or folder.name, label=info["label"], rates=rates,
                 edges=area_edges, flu_months=tuple(info["flu_months"]), anchors=anchors,
-                anchor_edges=anchor_edges,
+                anchor_edges=anchor_edges, measure=info.get("measure"),
+                measure_note=info.get("measure_note", ""),
                 centroids={r.area: (r.lat, r.lon) for r in cents.itertuples()}, **kwargs)
 
 
@@ -67,8 +79,12 @@ def save_city(city: City, folder: str | Path) -> Path:
     rates = city.rates.copy()
     rates.index.name = "week"
     rates.to_csv(folder / "rates.csv", date_format="%Y-%m-%d")
-    pd.DataFrame(city.edges + city.anchor_edges, columns=["a", "b"]).to_csv(
+    pd.DataFrame(city.edges + city.anchor_edges + city.context_edges, columns=["a", "b"]).to_csv(
         folder / "edges.csv", index=False)
+    if city.context is not None:
+        context = city.context.copy()
+        context.index.name = "week"
+        context.to_csv(folder / "context.csv", date_format="%Y-%m-%d")
     pd.DataFrame([(a, lat, lon) for a, (lat, lon) in (city.centroids or {}).items()],
                  columns=["area", "lat", "lon"]).to_csv(folder / "centroids.csv", index=False)
     if city.weather:
@@ -78,5 +94,8 @@ def save_city(city: City, folder: str | Path) -> Path:
                                               date_format="%Y-%m-%d")
     (folder / "city.json").write_text(json.dumps(
         {**stamp("city"), "name": city.name, "label": city.label, "flu_months": list(city.flu_months),
-         "anchors": list(city.anchors)}, indent=2) + "\n")
+         "anchors": list(city.anchors), "measure": city.measure,
+         **({"measure_note": city.measure_note} if city.measure_note else {}),
+         **({"context_measures": city.context_measures} if city.context_measures else {})},
+        indent=2) + "\n")
     return folder

@@ -11,5 +11,7 @@
   ],
   "anchors": [
     "60827"
-  ]
+  ],
+  "measure": "other",
+  "measure_note": "ILI activity level, 1-10"
 }
