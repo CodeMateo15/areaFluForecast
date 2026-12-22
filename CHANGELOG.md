@@ -7,6 +7,15 @@ All notable changes to areaFluForecast are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-21
+
+### Fixed
+- Installs now require `torch<2.16`. PyTorch 2.16.0 (released 2026-12-17) removed
+  `torch.jit.script`, which `torch-geometric` 2.8.1 still calls, so every graph
+  model failed on new installs with Python 3.11 or newer. Its LSTM also fails on
+  macOS ("could not create a primitive"). The limit will be lifted once
+  `torch-geometric` supports 2.16.
+
 ## [1.3.0] - 2026-11-02
 
 ### Added
