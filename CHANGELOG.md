@@ -7,6 +7,15 @@ All notable changes to areaFluForecast are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- `scripts/live_forecast.py` keeps the history frozen models were trained on.
+  `train` saves the pre-season weeks as `pinned_rates.csv` beside the models.
+  With `--models-dir`, those weeks are used instead of the new export's, because
+  the source revises old weeks (a Fenway week from 2025 moved from 4.0 to 2.6).
+  Weeks from the season start on still come from the export. Revised old weeks
+  are listed, then ignored. Models added to a folder later in the season train
+  on the same pinned history.
+
 ## [1.3.1] - 2026-12-21
 
 ### Fixed
