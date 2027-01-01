@@ -126,6 +126,19 @@ def test_cli_usage_errors(capsys):
     assert "Unknown model" in capsys.readouterr().err
 
 
+def test_backtest_help_lists_every_default_model(capsys):
+    from areafluforecast.cli import _parser
+
+    with pytest.raises(SystemExit) as exit_info:
+        _parser().parse_args(["backtest", "--help"])
+    assert exit_info.value.code == 0
+    help_text = capsys.readouterr().out
+    from areafluforecast.configs import DEFAULT_MODELS
+
+    # argparse wraps the help to the terminal's width, so compare with whitespace collapsed.
+    assert f"default: {' '.join(DEFAULT_MODELS)}" in " ".join(help_text.split())
+
+
 # --- weather ---------------------------------------------------------------------
 
 def test_weather_does_not_retry_a_rejected_request(monkeypatch):
