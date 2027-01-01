@@ -167,7 +167,7 @@ def _parser() -> argparse.ArgumentParser:
         data.add_argument("--weather", action="store_true", help="fetch weather from Open-Meteo")
         run = p.add_argument_group("models")
         run.add_argument("--models", nargs="+", default=list(DEFAULT_MODELS),
-                         help="models to run (default: gnn_st lstm colagnn)")
+                         help=f"models to run (default: {' '.join(DEFAULT_MODELS)})")
         run.add_argument("--horizons", nargs="+", type=int, default=[1, 2, 3, 4],
                          help="weeks ahead (default: 1 2 3 4)")
         run.add_argument("--seeds", type=int, help="ensemble size per model (default 10)")
