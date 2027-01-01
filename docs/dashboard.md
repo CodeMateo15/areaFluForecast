@@ -95,6 +95,7 @@ required:
 | `label` | | "Flu-like illness in Springfield is ..." |
 | `area_word`, `areas_word` | "area", "areas" | tab names and sentences ("district", "ZIP code") |
 | `unit`, `unit_short` | from the city's `measure` (e.g. "ED ILI visits per 100k", "confirmed cases per 100k") | sentences; axes and tooltips. Give them only to reword; never to call one measure another |
+| `illness` | from the city's `measure` ("flu-like illness", "lab-confirmed flu") | what the numbers count, in the headline and the map's title |
 | `fmt` | `"{:.1f}"` | how values print |
 | `source`, `disclaimer` | empty | the data notes and footer (terms of use often require a disclaimer) |
 | `short_names`, `id_prefix` | none | shorter display names; a prefix for bare codes (`"ZIP "`) |

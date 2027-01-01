@@ -1,0 +1,8 @@
+{
+  "rates": "rates.csv",
+  "edges": "borders.csv",
+  "centroids": "centroids.csv",
+  "name": "nyc",
+  "label": "New York City",
+  "measure": "confirmed_rate"
+}

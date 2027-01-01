@@ -45,6 +45,8 @@ def _measure_wording(info: CityInfo, city) -> CityInfo:
         changes["unit"] = city.measure_label
     if info.unit_short == defaults["unit_short"]:
         changes["unit_short"] = ms.unit_short(city.measure, city.measure_note)
+    if city.measure == "confirmed_rate" and info.illness == defaults["illness"]:
+        changes["illness"] = "lab-confirmed flu"
     return replace(info, **changes) if changes else info
 
 __all__ = ["CityInfo", "dashboard"]
