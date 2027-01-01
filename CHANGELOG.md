@@ -9,6 +9,10 @@ All notable changes to areaFluForecast are listed here. The format follows
 
 ### Fixed
 - `--models` help now lists every default model, including ARIMA.
+- Interval quantiles no longer all become NaN when validation weeks have a
+  non-finite epistemic variance; those weeks are skipped when fitting the
+  quantiles (as they already were for the 95% band scale), and a horizon with no
+  finite standardised residuals falls back to Gaussian quantiles.
 
 ## [1.4.1] - 2026-12-31
 
