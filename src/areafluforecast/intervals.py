@@ -152,10 +152,11 @@ class IntervalModel:
         """Predictive quantiles at QUANTILE_LEVELS, shape (n, 23).
 
         q_tau = predicted + scale * z_tau, with z_tau the validation quantile of
-        the standardised residual for that horizon. A horizon fitted on too few
-        validation rows falls back to Gaussian z scaled by kappa, i.e. the
-        distribution the symmetric 95% band already implies. Quantiles are made
-        non-decreasing and clipped at zero, as the band is.
+        the finite standardised residuals for that horizon. A horizon fitted on
+        too few validation rows, or with no finite standardised residuals, falls
+        back to Gaussian z scaled by kappa, i.e. the distribution the symmetric
+        95% band already implies. Quantiles are made non-decreasing and clipped
+        at zero, as the band is.
         """
         predicted = np.asarray(predicted, dtype=float)
         horizon = np.asarray(horizon)
@@ -346,7 +347,10 @@ def fit_intervals(predicted, actual, horizon, *, epistemic=None,
                                               1e-12)),
                            model.scale_floor[key])
         standardised = (actual[mask] - predicted[mask]) / scale
-        model.z_quantiles[key] = np.quantile(standardised, QUANTILE_LEVELS).tolist()
+        # Drop non-finite z (e.g. NaN epistemic), as for kappa below, so one row cannot poison all quantiles.
+        standardised = standardised[np.isfinite(standardised)]
+        if standardised.size:
+            model.z_quantiles[key] = np.quantile(standardised, QUANTILE_LEVELS).tolist()
 
         if two_sided:
             # Signed, not squared: which side of the forecast the truth fell on

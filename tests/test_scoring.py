@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+from scipy.stats import norm
 
 from areafluforecast.intervals import QUANTILE_COLUMNS, QUANTILE_LEVELS, fit_intervals
 from areafluforecast.scoring import (
@@ -55,6 +56,55 @@ def test_intervals_cover_95_on_validation():
     assert abs(coverage - 0.95) < 0.01
     q = model.quantiles(predicted, np.ones(2000, int))
     assert np.all(np.diff(q, axis=1) >= 0)
+
+
+def test_interval_quantiles_ignore_nonfinite_epistemic_rows():
+    """NaN epistemic variance on some validation rows must not turn every quantile into NaN."""
+    rng = np.random.default_rng(7)
+    predicted = rng.uniform(5.0, 50.0, 120)
+    actual = predicted + rng.normal(0.0, 4.0, 120)
+    horizon = np.ones(120, dtype=int)
+    epistemic = np.full(120, 4.0)
+    epistemic[[3, 17, 42]] = np.nan
+
+    model = fit_intervals(predicted, actual, horizon, epistemic=epistemic)
+    keep = np.isfinite(epistemic)
+    variance = model.alpha[1] + model.beta[1] * predicted[keep] + epistemic[keep]
+    scale = np.maximum(np.sqrt(np.maximum(variance, 1e-12)), model.scale_floor[1])
+    expected_z = np.quantile((actual[keep] - predicted[keep]) / scale, QUANTILE_LEVELS)
+
+    test_pred = np.array([10.0, 25.0, 40.0])
+    test_h = np.ones(3, dtype=int)
+    test_epi = np.full(3, 4.0)
+    q = model.quantiles(test_pred, test_h, epistemic=test_epi)
+    t_var = model.alpha[1] + model.beta[1] * test_pred + test_epi
+    t_scale = np.maximum(np.sqrt(np.maximum(t_var, 1e-12)), model.scale_floor[1])
+    expected = test_pred[:, None] + t_scale[:, None] * expected_z[None, :]
+    np.testing.assert_allclose(q, np.maximum(expected, 0.0), rtol=1e-12, atol=1e-12)
+
+
+def test_interval_quantiles_fall_back_when_horizon_epistemic_all_nan():
+    """A horizon with no finite epistemic variance uses its Gaussian fallback, not NaNs."""
+    rng = np.random.default_rng(11)
+    predicted = rng.uniform(5.0, 50.0, 200)
+    actual = predicted + rng.normal(0.0, 4.0, 200)
+    horizon = np.repeat([1, 2], 100)
+    epistemic = np.full(200, 4.0)
+    epistemic[horizon == 1] = np.nan
+
+    model = fit_intervals(predicted, actual, horizon, epistemic=epistemic)
+    test_pred = np.array([10.0, 25.0])
+    test_h = np.array([1, 2], dtype=int)
+    test_epi = np.full(2, 4.0)
+    q = model.quantiles(test_pred, test_h, epistemic=test_epi)
+    assert np.isfinite(q).all()
+    assert np.all(np.diff(q, axis=1) >= 0)
+
+    # Horizon 1 has no empirical z quantiles, so it falls back to kappa-scaled Gaussian z.
+    t_var = model.alpha[1] + model.beta[1] * test_pred[0] + test_epi[0]
+    t_scale = max(np.sqrt(max(t_var, 1e-12)), model.scale_floor[1])
+    expected_first = test_pred[0] + t_scale * model.kappa[1] * norm.ppf(QUANTILE_LEVELS)
+    np.testing.assert_allclose(q[0], np.maximum(expected_first, 0.0), rtol=1e-12, atol=1e-12)
 
 
 def _frame(model, offset, weeks=40):
