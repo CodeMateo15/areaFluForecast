@@ -7,6 +7,9 @@ All notable changes to areaFluForecast are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- `--models` help now lists every default model, including ARIMA.
+
 ## [1.4.1] - 2026-12-31
 
 ### Added

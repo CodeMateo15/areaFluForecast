@@ -135,7 +135,8 @@ def test_backtest_help_lists_every_default_model(capsys):
     help_text = capsys.readouterr().out
     from areafluforecast.configs import DEFAULT_MODELS
 
-    assert f"default: {' '.join(DEFAULT_MODELS)}" in help_text
+    # argparse wraps the help to the terminal's width, so compare with whitespace collapsed.
+    assert f"default: {' '.join(DEFAULT_MODELS)}" in " ".join(help_text.split())
 
 
 # --- weather ---------------------------------------------------------------------
