@@ -4,6 +4,10 @@
 [![PyPI](https://img.shields.io/pypi/v/areaFluForecast.svg)](https://pypi.org/project/areaFluForecast/)
 [![tests](https://github.com/CodeMateo15/areaFluForecast/actions/workflows/ci.yml/badge.svg)](https://github.com/CodeMateo15/areaFluForecast/actions/workflows/ci.yml)
 
+[![Watch the areaFluForecast tutorial on YouTube](https://img.youtube.com/vi/MgN7yV-C0OE/hqdefault.jpg)](https://www.youtube.com/watch?v=MgN7yV-C0OE)
+
+*Video: a 17-minute walkthrough with New York City data.*
+
 **areaFluForecast** is an open-source Python package that gives public health
 departments 1–4 week influenza forecasts for their neighborhoods, ZIP codes or
 districts. You bring weekly flu rates and area boundaries. It was built and
