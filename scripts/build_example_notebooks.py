@@ -468,6 +468,95 @@ def chicago() -> nbf.NotebookNode:
     return nb
 
 
+def nyc() -> nbf.NotebookNode:
+    nb = nbf.v4.new_notebook()
+    nb.cells = [
+        md("# 6. Lab-confirmed flu in New York City's boroughs\n\n"
+           "A second real city, this time with **lab-confirmed cases per 100,000 residents** "
+           "instead of emergency-department visits. It goes from public files to a checked "
+           "forecast.\n\n"
+           "**The data:** weekly *Influenza Laboratory-Confirmed Cases by County* from the New "
+           "York State Department of Health "
+           "([jr8b-6gh6](https://health.data.ny.gov/d/jr8b-6gh6) and, from October 2025, "
+           "[q9gy-p34h](https://health.data.ny.gov/d/q9gy-p34h)). The five boroughs are five "
+           "counties. `python data/make_nyc.py` downloads them and writes the files in "
+           "`data/nyc/`; run it again for newer weeks.\n\n"
+           "> **Read this first: what the numbers are.** These are positive lab tests, not ED "
+           "visits for flu-like illness, which is what the package was validated on. They depend "
+           "on how many people get tested, and recent weeks can be revised. The backtest below "
+           "is the evidence for this city.\n\n"
+           "> **Speed.** Every learned model uses 3 ensemble members instead of the default 10. "
+           "If `runs/` already holds a backtest of this data, it is reused; otherwise the "
+           "notebook runs one, which adds nearly two hours. For real use, drop `configs=SMALL`."),
+        code(SETUP + "\nimport json\nfrom pathlib import Path"),
+        md("## 1. Load the city\n\n"
+           "`city.json` names the files and says what the numbers measure. The `areaflu` command "
+           "takes the same file: `areaflu check --city data/nyc/city.json`."),
+        code('NYC = Path("data/nyc")\n'
+             'spec = json.loads((NYC / "city.json").read_text())\n'
+             'spec.update({k: NYC / spec[k] for k in ("rates", "edges", "centroids")})\n'
+             'city = af.City.from_files(**spec)\n'
+             'city.fetch_weather(verbose=False)       # Open-Meteo, free, cached\n'
+             'print(city.summary())'),
+        md("About a third of the weeks are missing. Until 2025 the State published October to "
+           "May only, so earlier summers are blank. Blank is right: a zero would tell the models "
+           "that nobody had flu. Blank weeks are never scored."),
+        md("## 2. Look at it"),
+        code('outlines = json.loads((NYC / "boroughs.geojson").read_text())["features"]\n'
+             'fig, ax = plt.subplots(figsize=(5.5, 5.5))\n'
+             'for f in outlines:\n'
+             '    for poly in f["geometry"]["coordinates"]:\n'
+             '        ax.fill(*zip(*poly[0]), color="#fdd49e", ec="white", lw=0.6)\n'
+             'cent = city.centroids\n'
+             'for a, b in city.edges:\n'
+             '    ax.plot(*zip(cent[a][::-1], cent[b][::-1]), color="grey", lw=1)\n'
+             'for name, (lat, lon) in cent.items():\n'
+             '    ax.text(lon, lat, name, ha="center", va="center", fontsize=8)\n'
+             'ax.set_aspect(1.32); ax.set_axis_off()\n'
+             'ax.set_title("Boroughs joined by land, bridge or tunnel");'),
+        md("These borders are a choice. From the outlines alone, Staten Island would have no "
+           "neighbour, so `data/nyc/borders.csv` also links boroughs joined by a bridge or "
+           "tunnel."),
+        code('ax = city.rates.loc["2022-08":].plot(figsize=(9, 3.4), lw=1.2)\n'
+             'ax.set_ylabel("confirmed cases per 100,000"); ax.set_xlabel("")\n'
+             'ax.set_title("Lab-confirmed flu by borough");'),
+        md("## 3. Would it have worked here?\n\n"
+           "Score the last two complete seasons, 2024-25 and 2025-26, against persistence "
+           "(\"next week looks like this week\")."),
+        code('SMALL = {m: {"n_seeds": 3} for m in ("gnn_st", "lstm", "colagnn")}\n'
+             'bt = af.latest_backtest(city, "runs")\n'
+             'if bt is None:\n'
+             '    bt = af.backtest(city, seasons=2, configs=SMALL, out_dir="runs")\n'
+             'display(Markdown(bt.report(show=False)))'),
+        md("Read three things: whether each model beat persistence and by how much, whether the "
+           "95% bands held about 95% of the weeks, and how many weeks behind the curve the "
+           "forecasts ran. [Example 4](04_reading_the_results.ipynb) explains each one."),
+        md("## 4. Forecast the next four weeks\n\n"
+           "Every row carries the verdict of the backtest above. Anything short of \"better than "
+           "persistence\" also raises a warning."),
+        code('fc = af.forecast(city, configs=SMALL, backtest=bt, out_dir="runs")\n'
+             'fc.trust'),
+        code('fig = fc.plot("gnn_st")'),
+        code('fc.summary().query("model == \'gnn_st\'").round(1)'),
+        md("## 5. A dashboard to share\n\n"
+           "One command turns the same files into a single offline HTML page. It reuses the "
+           "backtest:\n\n"
+           "```bash\n"
+           "areaflu dashboard --city data/nyc/city.json --weather --seeds 3 --out runs \\\n"
+           "    --areas data/nyc/boroughs.geojson --id-col BoroName --area-word borough \\\n"
+           "    --source \"New York State Department of Health, lab-confirmed influenza by county\" \\\n"
+           "    --html nyc_flu.html\n"
+           "```\n\n"
+           "## What this example shows, and what it doesn't\n\n"
+           "- **Shows:** the package running on a measure other than ED visits, with summers "
+           "missing, and a backtest that says how far to trust it.\n"
+           "- **Doesn't show:** neighborhood detail. A borough has 0.5 to 2.7 million residents, "
+           "and five areas give the map little to work with.\n"
+           "- **Not an early warning.** The forecasts run late at turning points."),
+    ]
+    return nb
+
+
 def main() -> None:
     import sys
     wanted = sys.argv[1:]
@@ -476,7 +565,8 @@ def main() -> None:
              "02_your_own_data.ipynb": own_data(),
              "03_short_history_transfer.ipynb": transfer(),
              "04_reading_the_results.ipynb": reading_results(),
-             "05_real_city_chicago.ipynb": chicago()}
+             "05_real_city_chicago.ipynb": chicago(),
+             "06_real_city_nyc.ipynb": nyc()}
     for name, nb in books.items():
         if wanted and not any(name.startswith(w) for w in wanted):
             continue

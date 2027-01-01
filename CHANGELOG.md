@@ -7,6 +7,24 @@ All notable changes to areaFluForecast are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-31
+
+### Added
+- Example 6: New York City's five boroughs from New York State's public counts of
+  lab-confirmed influenza. `examples/data/make_nyc.py` downloads and prepares the
+  files.
+
+### Fixed
+- `backtest()` no longer stops with a `ValueError` when a season begins or ends
+  with weeks that have no data in any area, as in surveillance that pauses in
+  summer. Results for complete data are unchanged.
+- Dashboards of lab-confirmed cases no longer call them "flu-like illness" in the
+  headline and the map's title. `CityInfo(illness=...)` sets the wording.
+- The dashboard counts a past season as complete when October to March was
+  observed, not only when it has 40 or more weeks. Cities whose surveillance pauses
+  in summer had most seasons left out of the "typical season's peak" and the closest
+  past season.
+
 ## [1.4.0] - 2026-12-21
 
 ### Added

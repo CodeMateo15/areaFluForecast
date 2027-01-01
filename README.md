@@ -162,9 +162,9 @@ More in [Limits to know](https://areafluforecast.readthedocs.io/en/latest/limits
 
 ## Examples
 
-Five notebooks, saved with their outputs, are in [`examples/`](https://github.com/CodeMateo15/areaFluForecast/tree/main/examples):
+Six notebooks, saved with their outputs, are in [`examples/`](https://github.com/CodeMateo15/areaFluForecast/tree/main/examples):
 a Boston quickstart, bringing your own files, a city with two years of data,
-reading the results, and a real city (Chicago) from public open data.
+reading the results, and two real cities (Chicago and New York) from public open data.
 
 ### Places outside your city
 

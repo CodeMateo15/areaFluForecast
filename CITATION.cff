@@ -15,8 +15,8 @@ authors:
     given-names: Mateo
     email: biggs.m@northeastern.edu
     affiliation: Northeastern University
-version: 1.4.0
-date-released: "2026-12-21"
+version: 1.4.1
+date-released: "2026-12-31"
 license: MIT
 # The concept DOI: resolves to the latest version on Zenodo.
 doi: 10.5281/zenodo.23327109

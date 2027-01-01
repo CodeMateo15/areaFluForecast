@@ -32,6 +32,19 @@ def test_shift_is_measured(shift):
         assert row["timing_share"] > 0.99
 
 
+@pytest.mark.parametrize("blank", [slice(0, 18), slice(42, 60)])
+def test_blank_weeks_at_the_ends(blank):
+    """Surveillance that stops in summer: forecasts exist for weeks with no truth."""
+    frame = _frame(1)
+    weeks = sorted(frame["target_date"].unique())
+    part = frame.copy()
+    part.loc[part["target_date"].isin(weeks[blank]), "actual"] = np.nan
+    row = timing_row(part)
+    assert row["weeks_late"] == 1
+    assert row["peak_weeks_late"] == 1
+    assert row["lag_fingerprint"] < -0.9
+
+
 def test_table_and_description():
     frames = pd.concat([_frame(1, model="persistence"), _frame(0, model="good")])
     table = timing_table(frames)

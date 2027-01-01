@@ -36,6 +36,8 @@ class CityInfo:
     first_reference  the first season severity lines are fitted on; earlier
                   seasons (and the COVID-19 ones) are left out, as in the paper
     flusight_target  the target name in the FluSight-format download
+    illness       what the numbers count, as in "Flu-like illness in Springfield is ..."
+                  (default: from the city's measure)
     """
 
     label: str
@@ -56,6 +58,7 @@ class CityInfo:
     first_reference: str = "2022-23"
     covid_seasons: tuple[str, ...] = ("2019-20", "2020-21", "2021-22")
     flusight_target: str = "wk inc flu rate"
+    illness: str = "flu-like illness"
 
     def __post_init__(self) -> None:
         self.areas_word = self.areas_word or self.area_word + "s"

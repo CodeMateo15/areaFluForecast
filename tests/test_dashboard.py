@@ -5,6 +5,8 @@ import re
 import warnings
 from importlib import resources
 
+import numpy as np
+import pandas as pd
 import pytest
 
 import areafluforecast as af
@@ -145,3 +147,25 @@ def test_tabs_drop_out_when_their_data_is_missing(run, tmp_path):
     assert "severity" not in tabs and "drivers" not in tabs and "outlook" in tabs
     assert 'id="basis"' not in html
     assert "Testville Flu Outlook" in html
+
+
+def _city_data(history, info=None):
+    from areafluforecast.dashboard.data import CityData
+
+    empty = pd.DataFrame()
+    return CityData(key="t", info=info or {}, meta={"origin": str(history.index.max().date())},
+                    forecast=empty, history=history, comparison=empty, bt_scores=empty,
+                    live_scores=None, trust_notes=[], geo={}, edges=[])
+
+
+def test_seasons_without_summer_weeks_still_count():
+    """Surveillance that runs October to May gives about 33 weeks a season."""
+    weeks = pd.date_range("2021-08-01", "2024-12-15", freq="7D")
+    history = pd.DataFrame({"a": 10.0, "b": 20.0}, index=weeks)
+    summer = history.index.month.isin([6, 7, 8, 9])
+    october_to_may = _city_data(history[~summer].reindex(weeks))
+    assert list(october_to_may.past_seasons()) == ["2021-22", "2022-23", "2023-24"]
+    # A season first seen in January has lost its rise and maybe its peak.
+    late = history.copy()
+    late.loc[:"2022-01-01"] = np.nan
+    assert list(_city_data(late).past_seasons()) == ["2022-23", "2023-24"]

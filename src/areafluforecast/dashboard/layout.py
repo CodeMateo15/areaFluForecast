@@ -323,10 +323,12 @@ def headline(city: D.CityData) -> str:
     ahead = city.citywide_forecast(D.PRIMARY).set_index("horizon").loc[hmax]
     _, verb = direction(ahead["predicted"] / now - 1 if now > 0 else np.nan)
     share = now / city.typical_peak()
+    illness = city.info.get("illness", "flu-like illness")
+    illness = illness[:1].upper() + illness[1:]
     if not np.isfinite(share):
-        return (f"Flu-like illness in {city.label} is expected to <strong>{verb}</strong> over "
+        return (f"{illness} in {city.label} is expected to <strong>{verb}</strong> over "
                 f"the next {hmax} weeks.")
-    return (f"Flu-like illness in {city.label} is at <strong>{share:.0%} of a typical season's "
+    return (f"{illness} in {city.label} is at <strong>{share:.0%} of a typical season's "
             f"peak</strong> and is expected to <strong>{verb}</strong> over the next {hmax} weeks.")
 
 
@@ -609,7 +611,7 @@ def build_tabs(B: D.CityData, m: str, area: str, ribbon_set: str = "all", *, out
             city_tiles(B),
             ui.div(
                 ui.div(
-                    ui.h3("Where flu-like illness is heading"),
+                    ui.h3(f"Where {B.info.get('illness', 'flu-like illness')} is heading"),
                     ui.p("Drag the slider or press play to step the map from this week "
                          f"through each forecast week. Click a {word} for its detail.",
                          class_="blurb"),

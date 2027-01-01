@@ -99,6 +99,7 @@ def test_dashboard_unit_follows_the_measure(rates, line_edges):
     info = _measure_wording(CityInfo(label="T"), city)
     assert info.unit == "lab-confirmed influenza cases per 100,000 residents"
     assert info.unit_short == "confirmed cases per 100k"
+    assert info.illness == "lab-confirmed flu"
     given = _measure_wording(replace(CityInfo(label="T"), unit_short="cases/100k"), city)
     assert given.unit_short == "cases/100k"
 

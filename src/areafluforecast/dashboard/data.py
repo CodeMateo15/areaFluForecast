@@ -57,6 +57,8 @@ MIN_REFERENCE = 2
 # research plots' lines), or each area's own, fitted on its own weeks.
 BASES = {"city": "Citywide lines", "own": "Each area's own lines"}
 DEFAULT_BASIS = "city"
+FLU_WEEKS = range(9, 35)  # October to March, in weeks since 1 August
+FLU_WEEKS_NEEDED = 24     # of those 26, for a season without its summer to count as complete
 MEM_POOL = 30  # values pooled across seasons, as the mem R package sizes it
 
 
@@ -316,11 +318,13 @@ class CityData:
     def past_seasons(self, area: str | None = None) -> dict[str, pd.Series]:
         """Complete past seasons, skipping 2020-21, the season flu did not circulate.
         What every season-level comparison is made with. A season is complete when
-        the city has 40+ weeks of it: an area's missing weeks are usually small
-        counts suppressed, so they are never its peak."""
+        the city has 40+ weeks of it, or nearly all of October to March (surveillance
+        that stops in summer). An area's missing weeks are usually small counts
+        suppressed, so they are never its peak."""
         current = self.season_label(self.origin)
         full = {label for label, s in self.seasons().items()
-                if label not in (current, "2020-21") and len(s) >= 40}
+                if label not in (current, "2020-21")
+                and (len(s) >= 40 or s.index.isin(FLU_WEEKS).sum() >= FLU_WEEKS_NEEDED)}
         series = self.seasons(None if area is None else self.history[area])
         return {label: s for label, s in series.items() if label in full}
 

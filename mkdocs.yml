@@ -41,6 +41,7 @@ nav:
       - 3. Short history and transfer: examples/03_short_history_transfer.ipynb
       - 4. Reading the results: examples/04_reading_the_results.ipynb
       - 5. A real city (Chicago): examples/05_real_city_chicago.ipynb
+      - 6. Lab-confirmed flu (New York City): examples/06_real_city_nyc.ipynb
   - Background:
       - Constitution: constitution.md
       - Limits to know: limits.md

@@ -35,9 +35,13 @@ MAX_LEAD = 4
 
 
 def weekly_grid(frame: pd.DataFrame, column: str) -> pd.DataFrame:
-    """(week x area) table on a complete weekly index, so a shift is a shift in weeks."""
+    """(week x area) table on a complete weekly index, so a shift is a shift in weeks.
+
+    The index covers every week in `frame`, including weeks where `column` is blank for
+    all areas (surveillance that stops in summer), so truth and forecast line up.
+    """
     table = frame.pivot_table(index="target_date", columns="area", values=column, aggfunc="mean")
-    weeks = pd.date_range(table.index.min(), table.index.max(), freq="7D")
+    weeks = pd.date_range(frame["target_date"].min(), frame["target_date"].max(), freq="7D")
     return table.reindex(weeks)
 
 

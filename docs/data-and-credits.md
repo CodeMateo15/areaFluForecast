@@ -31,6 +31,15 @@
     - *Boundaries - ZIP Codes*
 
   All Chicago data are provisional, per the City's terms.
+- **New York City** (example 6) is prepared by `examples/data/make_nyc.py`:
+    - *Influenza Laboratory-Confirmed Cases by County*, from the New York State
+      Department of Health ([jr8b-6gh6](https://health.data.ny.gov/d/jr8b-6gh6)
+      to May 2026, [q9gy-p34h](https://health.data.ny.gov/d/q9gy-p34h) from
+      October 2025). These are weekly case counts as the State publishes them,
+      divided by 2020 Census residents. They are lab-confirmed cases, not ED
+      visits, and recent weeks can be revised
+    - borough outlines from the NYC Health Department's
+      [NYC_geography](https://github.com/nycehs/NYC_geography)
 
 ## Data in the accompanying paper
 
